@@ -627,7 +627,7 @@
             escalaMPU_LSB_G: 16384.0,
             offsetVibracaoMs2: 0.0,
             fatorGanhoVibracao: 1.0,
-            zonaMortaVibracaoMs2: 0.10,
+            zonaMortaVibracaoMs2: 0.02, // Ajustado de 0.10 para 0.02 (~2 mg) para não zerar vibrações leves
 
             // --- TEMPERATURA (MAX6675 + Termopar Tipo K) ---
             offsetTemperaturaC: 0.0,
@@ -1203,7 +1203,7 @@ ${textoFalhas}
             const stopped=cenario==='parado', hot=cenario==='alerta', vibr=cenario==='vibracao';
             const a=Math.sin(tick*.37), b=Math.sin(tick*.9);
             const brutos=stopped
-                ? { temperatura: 29+a*.1, corrente: 0.0, vibracao: 0.02 }
+                ? { temperatura: 29+a*.1, corrente: 0.0, vibracao: 0.01 }
                 : hot
                 ? { temperatura: 83+a*.7, corrente: 4.2+b*.12, vibracao: 0.64+a*.06 }
                 : vibr
@@ -1751,9 +1751,12 @@ ${textoFalhas}
                 const nome = objeto(m.configuracoes).nomeMotor || id;
                 const d = objeto(m.dadosAtuais);
                 const vibBruta = numero(d.vibracao ?? d.vibracaoAceleracaoRms);
-                const vibTile = (vibBruta !== null && window.CONFIG_CALIBRACAO?.vibracaoEmMg)
+                let vibTile = (vibBruta !== null && window.CONFIG_CALIBRACAO?.vibracaoEmMg)
                     ? (vibBruta / 1000.0) * 9.80665
                     : vibBruta;
+                if (vibTile !== null && vibTile < (window.CONFIG_CALIBRACAO?.zonaMortaVibracaoMs2 ?? 0.02)) {
+                    vibTile = 0;
+                }
                 const corrBruta = numero(d.corrente);
                 const corrTile = (corrBruta !== null && corrBruta < (window.CONFIG_CALIBRACAO?.zonaMortaCorrenteA ?? 0.04))
                     ? 0
@@ -1810,7 +1813,7 @@ ${textoFalhas}
             // Detecta operação sempre que a corrente medir >= 0,05 A (mesmo pouca) ou houver vibração
             const limiarCorrente = window.CONFIG_CALIBRACAO?.limiarMotorLigadoA ?? 0.05;
             const correnteAtiva = (numero(dados.corrente) ?? 0) >= limiarCorrente;
-            const emOperacaoInferida = correnteAtiva || (numero(dados.vibracao) ?? 0) > 0.25;
+            const emOperacaoInferida = correnteAtiva || (numero(dados.vibracao) ?? 0) > 0.12;
             const recente = window.renderMotorStatus(status, dados, emOperacaoInferida, ultimoRecebimentoLocal[motorSelecionado] ?? null);
 
             const diagnostico = analisarAnomalias(dados, limites);
